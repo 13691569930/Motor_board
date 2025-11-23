@@ -19,19 +19,18 @@
 /* Includes ------------------------------------------------------------------*/
 #include "main.h"
 #include "dma.h"
+#include "stm32f1xx_hal.h"
 #include "usart.h"
 #include "gpio.h"
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
-#include "moter.h"
+#include "motor.h"
 #include "stm32f1xx_hal_uart.h"
 #include "usart.h"
 #include <stdint.h>
-#include <string.h>
-#include "stdio.h"
-#include "mecanum_wheel.h"
 #include "Receive_Data.h"
+#include <stddef.h> // for size_t 
 
 /* USER CODE END Includes */
 
@@ -53,7 +52,7 @@
 /* Private variables ---------------------------------------------------------*/
 
 /* USER CODE BEGIN PV */
-
+uint8_t tx_buf[10];
 
 /* USER CODE END PV */
 
@@ -65,8 +64,62 @@ void SystemClock_Config(void);
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
+void motor_poweron(){
+  tx_buf[0] = 0x01;
+  tx_buf[1] = 0xA0;
+  tx_buf[2] = 0x08;
+  tx_buf[3] = 0x00;
+  tx_buf[4] = 0x00;
+  tx_buf[5] = 0x00;
+  tx_buf[6] = 0x00;
+  tx_buf[7] = 0x00;
+  tx_buf[8] = 0x00;
+  tx_buf[9] = 0x6F;
 
+  HAL_UART_Transmit(&huart2, tx_buf, 10, 100);
+  HAL_Delay(100);
+}
 
+void motor_speedmode(){
+  tx_buf[0] = 0x01;
+  tx_buf[1] = 0xA0;
+  tx_buf[2] = 0x02;
+  tx_buf[3] = 0x00;
+  tx_buf[4] = 0x00;
+  tx_buf[5] = 0x00;
+  tx_buf[6] = 0x00;
+  tx_buf[7] = 0x00;
+  tx_buf[8] = 0x00;
+  tx_buf[9] = 0xE4;
+
+  HAL_UART_Transmit(&huart2, tx_buf, 10, 100);
+  HAL_Delay(100);
+}
+
+void motor_speed(){
+  tx_buf[0] = 0x01;                      
+  tx_buf[1] = 0x64;                    
+  tx_buf[2] = 0x01;                    
+  tx_buf[3] = 0x2C;
+  tx_buf[4] = 0x00; 
+  tx_buf[5] = 0x00;                    
+  tx_buf[6] = 0x00;           
+  tx_buf[7] = 0x00;                   
+  tx_buf[8] = 0x00;
+  tx_buf[9] = 0xA6;
+
+  HAL_UART_Transmit(&huart2, tx_buf, 10, 100);
+}
+
+// void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim){
+//   if(htim->Instance == TIM1){
+//     static uint8_t count = 0;
+//     count++;
+//     if(count >= 10000){
+//       motor_speed();
+//       count = 0;
+//   }
+// }
 
 /* USER CODE END 0 */
 
@@ -108,6 +161,11 @@ int main(void)
   MX_USART3_UART_Init();
   /* USER CODE BEGIN 2 */
   Slave_Init();
+  // HAL_TIM_BASE_Start_IT(&htim1);
+
+  // motor_poweron();
+  // motor_speedmode();
+  // motor_speed();
 
   /* USER CODE END 2 */
 
@@ -116,6 +174,7 @@ int main(void)
   while (1)
   {
     TransmitTimeout();
+
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */

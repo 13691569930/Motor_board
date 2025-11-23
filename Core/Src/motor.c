@@ -1,9 +1,9 @@
-#include "moter.h"
+#include "motor.h"
 #include "stm32f1xx_hal_uart.h"
 #include "usart.h"
 #include <stdint.h>
-#include <string.h>
 #include "stdio.h"
+#include "string.h"
 // 硬件附加的发送数据长度（根据实际硬件调整，示例为10字节）
 #define RX_OFFSET 1
 // 通信缓冲区（需容纳附加数据+真实反馈数据）

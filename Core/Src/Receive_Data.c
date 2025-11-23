@@ -1,13 +1,11 @@
-#include "moter.h"
+#include "motor.h"
 #include "stm32f1xx_hal_uart.h"
 #include "usart.h"
 #include <stdint.h>
-#include <string.h>
-#include "stdio.h"
 #include <main.h>
 #include "stm32f1xx_hal.h"
-#include "Mecanum_Wheel.h"
 #include "Receive_Data.h"
+#include "string.h"
 
 // 定义UART句柄（左前=USART2，右前=UART3,左后=USART4,右后=UART5）
 #define UART_LF  &huart2
@@ -19,15 +17,24 @@
 #define RX_OFFSET 1
 // 通信缓冲区（需容纳附加数据+真实反馈数据）
 uint8_t SendToMotor_buffer[32];
-uint8_t ReceiveFromHost_buffer[64]; 
+uint8_t ReceiveFromHost_buffer[32]; 
 uint8_t SendToHost_buffer[32 + RX_OFFSET];
-uint8_t ReceiveFromMotor_buffer[64+ RX_OFFSET];
+uint8_t ReceiveFromMotor_buffer_1[64+ RX_OFFSET];
+uint8_t ReceiveFromMotor_buffer_2[64+ RX_OFFSET];
+uint8_t ReceiveFromMotor_buffer_3[64+ RX_OFFSET];
+uint8_t ReceiveFromMotor_buffer_4[64+ RX_OFFSET];
 
 //定义发送和接收超时变量
-uint32_t last_rx_time = 0;
+uint32_t last_rx_time_host = 0;
+uint32_t last_rx_time_motor = 0;
 
 //定义接收数据索引
-uint16_t rx_index = 0;
+uint8_t rx_index_host = 0;
+uint8_t rx_index_motor_1 = 0;
+uint8_t rx_index_motor_2 = 0;
+uint8_t rx_index_motor_3 = 0;
+uint8_t rx_index_motor_4 = 0;
+
 
 //定义ID
 #define LF 1
@@ -36,6 +43,12 @@ uint16_t rx_index = 0;
 #define RR 4
 #define cmd_id 1
 
+static uint8_t rx_host_byte;
+static uint8_t rx_motor_byte_1;
+static uint8_t rx_motor_byte_2;
+static uint8_t rx_motor_byte_3;
+static uint8_t rx_motor_byte_4;
+// static uint8_t rx_byte;
 
 
 
@@ -77,7 +90,7 @@ HAL_StatusTypeDef Slave_ForwardMotorData(UART_HandleTypeDef *huart, uint8_t *rx_
     }
     
     // 4. 复制原始数据到发送缓冲区
-    memcpy(SendToMotor_buffer, ReceiveFromHost_buffer, 10);
+    memcpy(SendToMotor_buffer, rx_data, 10);
     
     // 5. 修改ID为1
     SendToMotor_buffer[0] = cmd_id; // 强制将ID改为1
@@ -88,7 +101,7 @@ HAL_StatusTypeDef Slave_ForwardMotorData(UART_HandleTypeDef *huart, uint8_t *rx_
     
     // 7. 根据原始ID转发到对应的串口
     UART_HandleTypeDef *target_uart = motor_uart[motor_id - 1];
-    HAL_StatusTypeDef status = HAL_UART_Transmit(target_uart, SendToMotor_buffer, 10, 100);
+    HAL_StatusTypeDef status = HAL_UART_Transmit(target_uart , SendToMotor_buffer, 10, 100);
     
     
     //Test Printf
@@ -100,44 +113,69 @@ HAL_StatusTypeDef Slave_ForwardMotorData(UART_HandleTypeDef *huart, uint8_t *rx_
     return status;
 }
 
+HAL_StatusTypeDef Slave_ReceiveFromMotor(UART_HandleTypeDef *huart, uint8_t *rx_data, uint16_t size){
+    HAL_StatusTypeDef status;
+    uint8_t crc;
+
+    // 1. 接收数据
+    status = HAL_UART_Receive(huart, rx_data, size, 500);
+    if (status != HAL_OK) {
+        return HAL_ERROR; // 接收失败
+    }
+
+    // 2. CRC校验
+    CRC_8((char *)rx_data, size - 1 - RX_OFFSET, &crc);
+    if (rx_data[size - 1 - RX_OFFSET] != crc) {
+        return HAL_ERROR; // CRC校验失败
+    }
+
+    // 3. 复制数据到发送缓冲区
+    memcpy(SendToHost_buffer, rx_data, size);
+
+    return HAL_OK;
+}
+
 
 /**
  * @brief  主机UART接收中断回调函数
  * @param  huart: 触发中断的UART句柄
  */
 void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart) {
-    // static uint8_t rx_buffer[64];
-    // static uint16_t rx_index = 0;
     
     // 只处理与主机通信的串口
     if (huart->Instance == USART1) { 
-        uint8_t received_byte;
-        HAL_UART_Receive_IT(huart, &received_byte, 1);
-
 
         // 存储接收到的字节
-        ReceiveFromHost_buffer[rx_index] = received_byte;
-        rx_index++;
-        last_rx_time = HAL_GetTick();
-        
-        // 简单的帧头检测：0xAA作为帧起始
-        // if (received_byte == 0xAA && !is_receiving) {
-        //     is_receiving = 1;
-        //     rx_index = 0;
-        //     rx_buffer[rx_index++] = received_byte;
-        //     return;
-        // }
+        ReceiveFromHost_buffer[rx_index_host] = rx_host_byte;
+        rx_index_host++;
+        last_rx_time_host = HAL_GetTick();
         
             
         // 检查是否收到完整帧（10字节）
-        if (rx_index >= 10) {
+        if (rx_index_host >= 10) {
             
             // 处理并转发数据
-            Slave_ForwardMotorData(huart, ReceiveFromHost_buffer, 10);
+            HAL_StatusTypeDef status=Slave_ForwardMotorData(huart, ReceiveFromHost_buffer, 10);
+            if(status != HAL_OK) {
+                // 处理错误
+            }
+
             
-            rx_index = 0;
+            rx_index_host = 0;
         }
+
+        HAL_UART_Receive_IT(huart, &rx_host_byte, 1);
+
+    }
         
+        
+    
+
+    if(huart->Instance == USART2) {
+        // 处理左前电机反馈
+        //把id改为2，ban掉其他3个轮子的串口，等待传输完成后再开启其他3个轮子的串口接收
+        ReceiveFromMotor_buffer_1[rx_index_motor_1] = rx_motor_byte_1;
+        rx_index_motor_1++;
     }
 }
 
@@ -149,12 +187,28 @@ void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart) {
  */
 void TransmitTimeout(){
     uint32_t current_time = HAL_GetTick();
-    if (rx_index > 0 && rx_index <10) {
-        if(current_time - last_rx_time >= 200) {
+    if (rx_index_host > 0 && rx_index_host <10) {
+        if(current_time - last_rx_time_host >= 100) {
         // 超时，重置接收状态
-        rx_index = 0;
+        rx_index_host = 0;
+        HAL_UART_Receive_IT(&huart1, &rx_host_byte, 1);
         }
+
     }
+
+    // if (rx_index_motor > 0 && rx_index_motor <10+RX_OFFSET) {
+    // if(current_time - last_rx_time_motor >= 1000) {
+    // // 超时，重置接收状态
+    // uint8_t *test_num;
+    // *test_num=rx_index_motor_1;
+    // HAL_UART_Transmit(&huart1, test_num, 1, 100);
+        
+
+    // rx_index_motor_1 = 0;
+    // HAL_UART_Receive_IT(&huart2, &rx_motor_byte_1, 1);
+    // }
+
+    //}
 }
 
 
@@ -163,11 +217,22 @@ void TransmitTimeout(){
  */
 void Slave_Init(void) {
     // 启动主机UART接收中断
-    uint8_t rx_byte;
-    HAL_UART_Receive_IT(&huart1, &rx_byte, 1);
+     
+
+    memset(ReceiveFromHost_buffer, 0, sizeof(ReceiveFromHost_buffer));
+    memset(SendToMotor_buffer, 0, sizeof(SendToMotor_buffer));
+
+    HAL_UART_Receive_IT(&huart1, &rx_host_byte, 1);
     
     // printf("Slave Ready - Forwarding motor commands\n");
 }
 
-
+void HAL_UART_ErrorCallback(UART_HandleTypeDef *huart) {
+    if (huart->Instance == USART1) {
+        // 重置接收状态
+        rx_index_host = 0;
+        // 重新启动接收
+        HAL_UART_Receive_IT(huart, &rx_host_byte, 1);
+    }
+}
 
