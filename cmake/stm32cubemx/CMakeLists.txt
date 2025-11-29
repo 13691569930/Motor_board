@@ -30,7 +30,7 @@ set(MX_Application_Src
     ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/Src/syscalls.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../../startup_stm32f103xe.s
     ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/Src/Receive_Data.c
-    ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/Src/motor.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/Src/motor.c    
 )
 
 # STM32 HAL/LL Drivers

@@ -19,7 +19,7 @@
 /* Includes ------------------------------------------------------------------*/
 #include "main.h"
 #include "dma.h"
-#include "stm32f1xx_hal.h"
+#include "tim.h"
 #include "usart.h"
 #include "gpio.h"
 
@@ -138,7 +138,7 @@ int main(void)
   /* MCU Configuration--------------------------------------------------------*/
 
   /* Reset of all peripherals, Initializes the Flash interface and the Systick. */
-  HAL_Init();
+   HAL_Init();
 
   /* USER CODE BEGIN Init */
 
@@ -159,6 +159,7 @@ int main(void)
   MX_USART1_UART_Init();
   MX_USART2_UART_Init();
   MX_USART3_UART_Init();
+  MX_TIM1_Init();
   /* USER CODE BEGIN 2 */
   Slave_Init();
   // HAL_TIM_BASE_Start_IT(&htim1);
@@ -173,7 +174,8 @@ int main(void)
   /* USER CODE BEGIN WHILE */
   while (1)
   {
-    TransmitTimeout();
+    //TransmitTimeout();
+    // Test_UART2_Buffer();
 
     /* USER CODE END WHILE */
 

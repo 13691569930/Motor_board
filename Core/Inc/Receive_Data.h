@@ -10,3 +10,5 @@ HAL_StatusTypeDef Slave_ForwardMotorData(UART_HandleTypeDef *huart, uint8_t *rx_
 void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart);
 void TransmitTimeout();
 void Slave_Init(void);
+HAL_StatusTypeDef Slave_TransmitToHost(UART_HandleTypeDef *huart, uint8_t *tx_data, uint16_t size);
+void Test_UART2_Buffer(void);
